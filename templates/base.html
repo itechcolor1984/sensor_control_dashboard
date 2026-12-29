@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}MQTT Hub{% endblock %}</title>
+<style>
+:root{--bg:#eceee9;--card:#fafaf7;--ink:#17262b;--mut:#5d6f73;--line:#cfd6d2;--ac:#0f6b73;--ac-ink:#fff;--ok:#1b7f4b;--warn:#b45309;--bad:#b42318}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a1c;--card:#16262a;--ink:#e3ecec;--mut:#8fa5a8;--line:#27393d;--ac:#4fb3bd;--ac-ink:#062226;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+nav{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--card)}
+nav b{margin-right:16px;font-size:17px}
+nav a{padding:6px 12px;border-radius:6px;color:var(--mut);text-decoration:none}
+nav a.on{background:var(--ac);color:var(--ac-ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+main{max-width:1100px;margin:0 auto;padding:20px}
+h1{font-size:22px;margin:0 0 16px}h2{font-size:18px;margin:0 0 10px}h4{margin:18px 0 8px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-width:0}
+button{cursor:pointer}button.pri{background:var(--ac);color:var(--ac-ink);border-color:var(--ac)}button.del{color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-weight:600;color:var(--mut);font-size:14px}
+td input:not([type=checkbox]){width:100%}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<nav><b>MQTT Hub</b>
+<a href="{{ url_for('dashboard') }}" class="{{ 'on' if request.endpoint=='dashboard' }}">Bảng điều khiển</a>
+<a href="{{ url_for('topics_page') }}" class="{{ 'on' if request.endpoint=='topics_page' }}">Topic</a>
+<a href="{{ url_for('rules_page') }}" class="{{ 'on' if request.endpoint=='rules_page' }}">Quy tắc</a>
+</nav>
+<main>{% block body %}{% endblock %}</main>
+</body>
+</html>

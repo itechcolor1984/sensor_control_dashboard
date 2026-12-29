@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Bảng điều khiển{% endblock %}
+{% block body %}
+<style>
+.top{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+#clock{font-size:clamp(48px,10vw,96px);font-weight:300;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#date{color:var(--mut);margin-top:6px}
+#conn{font-size:14px;color:var(--mut)}#conn i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-right:6px}#conn.on i{background:var(--ok)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:24px}
+.w{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.w .n{color:var(--mut)}.w .v{font-size:40px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+.w .v small{font-size:16px;font-weight:400;color:var(--mut);margin-left:4px}
+.w .a{font-size:14px;color:var(--mut)}.w .t{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w.stale{border-style:dashed}.w.stale .v{color:var(--mut)}.w.stale .a{color:var(--warn)}
+.flash{animation:fl .7s}@keyframes fl{from{background:color-mix(in srgb,var(--ac) 25%,var(--card))}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:760px){.two{grid-template-columns:1fr}}
+ul{padding:0;list-style:none;margin:0}li{margin:5px 0}
+.s-on{color:var(--ok);font-weight:600}.s-off{color:var(--mut)}
+</style>
+<div class="top">
+  <div><div id="clock">--:--:--</div><div id="date"></div></div>
+  <div id="conn"><i></i><span>Đang kết nối…</span></div>
+</div>
+<div id="grid"></div>
+<div class="two">
+  <div class="card"><h2>Quy tắc</h2><ul id="rules"></ul></div>
+  <div class="card"><h2>Hoạt động gần đây</h2><ul id="log"></ul></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let skew=0,topics={},rules=[],log=[];
+const nowS=()=>Date.now()/1000+skew;
+const fmt=ts=>new Date(ts*1000).toLocaleString('vi-VN',{hour12:false,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function ago(ts){if(!ts)return 'chưa có dữ liệu';const s=Math.max(0,Math.round(nowS()-ts));
+  return s<60?s+' giây trước':s<3600?Math.floor(s/60)+' phút trước':Math.floor(s/3600)+' giờ trước';}
+function clock(){const d=new Date();
+  $('#clock').textContent=d.toLocaleTimeString('vi-VN',{hour12:false});
+  $('#date').textContent=d.toLocaleDateString('vi-VN',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
+  ages();}
+function ages(){document.querySelectorAll('.a').forEach(e=>{const ts=+e.dataset.ts||0;
+  e.textContent=ago(ts);e.parentElement.classList.toggle('stale',!ts||nowS()-ts>+e.dataset.st);});}
+function drawTopics(flashId){
+  const list=Object.values(topics).filter(t=>t.enabled);
+  $('#grid').innerHTML=list.map(t=>`<div class="w" id="w${t.id}"><div class="n">${esc(t.name)}</div>
+    <div class="v">${t.last_value===null?'—':esc(t.last_value)}<small>${esc(t.unit)}</small></div>
+    <div class="a" data-ts="${t.last_update||''}" data-st="${t.stale_s}"></div><div class="t">${esc(t.topic)}</div></div>`).join('')
+    ||'<p class="mut">Chưa có topic nào. Vào trang Topic để thêm.</p>';
+  ages();
+  if(flashId){const e=$('#w'+flashId);e&&e.classList.add('flash');}}
+function drawRules(){
+  $('#rules').innerHTML=rules.map(r=>`<li><b>${esc(r.name)}</b> → <span class="mut">${esc(r.out_topic)}</span>
+    ${!r.enabled?'<span class="s-off">(tắt)</span>':r.state===true?'<span class="s-on">đúng</span>':r.state===false?'<span class="s-off">sai</span>':'<span class="s-off">chưa xác định</span>'}</li>`).join('')
+    ||'<li class="mut">Chưa có quy tắc nào.</li>';}
+function drawLog(){
+  $('#log').innerHTML=log.slice(0,15).map(l=>`<li><span class="mut">${fmt(l.ts)}</span> ${esc(l.rule_name)} → ${esc(l.out_topic)}
+    = <b>${l.payload===''||l.payload===null?'(không gửi)':esc(l.payload)}</b></li>`).join('')
+    ||'<li class="mut">Chưa có hoạt động nào.</li>';}
+function setConn(on){const c=$('#conn');c.classList.toggle('on',on);c.querySelector('span').textContent=on?'Đã kết nối MQTT':'Mất kết nối MQTT';}
+async function load(){
+  const s=await (await fetch('/api/state')).json();
+  skew=s.now-Date.now()/1000;topics={};s.topics.forEach(t=>topics[t.id]=t);
+  rules=s.rules;log=s.log;drawTopics();drawRules();drawLog();setConn(s.mqtt);}
+const es=new EventSource('/stream');
+es.onopen=load;load();
+es.addEventListener('mqtt',e=>setConn(JSON.parse(e.data).connected));
+es.addEventListener('value',e=>{const d=JSON.parse(e.data);const t=topics[d.id];
+  if(t){t.last_value=d.value;t.last_update=d.ts;drawTopics(d.id);}});
+es.addEventListener('rule',e=>{const d=JSON.parse(e.data);const r=rules.find(x=>x.id===d.id);
+  if(r)r.state=d.state;log.unshift(d);drawRules();drawLog();});
+setInterval(clock,1000);clock();
+</script>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Quy tắc{% endblock %}
+{% block body %}
+{% macro cond_row(c) %}
+<div class="row cr" style="margin:6px 0">
+  <select name="c_topic">{% for t in topics %}<option value="{{t.id}}" {{ 'selected' if c and c.topic_id==t.id }}>{{t.name}} ({{t.topic}})</option>{% endfor %}</select>
+  <select name="c_op" onchange="opch(this)">{% for o in ops %}<option value="{{o}}" {{ 'selected' if c and c.op==o }}>{{ops[o]}}</option>{% endfor %}</select>
+  <input name="c_v1" value="{{ c.v1 if c else '' }}" placeholder="giá trị" size="9">
+  <input name="c_v2" value="{{ c.v2 if c else '' }}" placeholder="đến" size="9" class="v2">
+  <button type="button" class="del" onclick="this.parentNode.remove()" aria-label="Xóa điều kiện">✕</button>
+</div>
+{% endmacro %}
+{% macro rule_form(r, conds) %}
+<form method="post" action="{{ url_for('rule_save') }}" class="card">
+  {% if r %}<input type="hidden" name="id" value="{{r.id}}">{% endif %}
+  <div class="row">
+    <input name="name" value="{{ r.name if r else '' }}" placeholder="Tên quy tắc, vd: Đóng rèm khi mưa" required style="flex:1 1 280px">
+    <label class="row"><input type="checkbox" name="enabled" {{ 'checked' if (not r) or r.enabled }}> Bật</label>
+  </div>
+  <h4>Điều kiện — kết hợp bằng
+    <select name="logic"><option value="AND" {{ 'selected' if r and r.logic=='AND' }}>tất cả cùng đúng (AND)</option>
+    <option value="OR" {{ 'selected' if r and r.logic=='OR' }}>một trong các điều kiện đúng (OR)</option></select></h4>
+  <div class="conds">{% for c in conds %}{{ cond_row(c) }}{% endfor %}</div>
+  <button type="button" onclick="addc(this)">+ Thêm điều kiện</button>
+  <p class="mut" style="margin:6px 0 0">Có thể không thêm điều kiện nào: khi đó quy tắc chỉ chạy theo khung giờ bên dưới.</p>
+  <h4>Thời gian áp dụng <span class="mut" style="font-weight:400">(để trống = luôn luôn)</span></h4>
+  {% set dl = r.days.split(',') if r else [] %}
+  <div class="row">
+    <input type="time" name="time_start" value="{{ r.time_start if r else '' }}"> đến
+    <input type="time" name="time_end" value="{{ r.time_end if r else '' }}">
+    {% for d in ['T2','T3','T4','T5','T6','T7','CN'] %}
+    <label class="row" style="gap:3px"><input type="checkbox" name="days" value="{{loop.index0}}" {{ 'checked' if loop.index0|string in dl }}>{{d}}</label>
+    {% endfor %}
+  </div>
+  <h4>Đầu ra</h4>
+  <div class="row">
+    <input name="out_topic" value="{{ r.out_topic if r else '' }}" placeholder="Topic đầu ra, vd: home/curtain/cmd" required style="flex:2 1 240px">
+    <input name="out_true" value="{{ r.out_true if r else 'ON' }}" placeholder="Giá trị khi đúng" size="14">
+    <input name="out_false" value="{{ r.out_false if r else 'OFF' }}" placeholder="Giá trị khi sai" size="14">
+  </div>
+  <div class="row" style="margin-top:8px">
+    <label class="row">Giữ ổn định <input type="number" min="0" name="hold_s" value="{{ r.hold_s if r else 0 }}" style="width:80px"> giây</label>
+    <label class="row">Tự đổi về giá trị “sai” sau <input type="number" min="0" name="auto_off_s" value="{{ r.auto_off_s if r else 0 }}" style="width:90px"> giây <span class="mut">(0 = không)</span></label>
+    <label class="row"><input type="checkbox" name="retain" {{ 'checked' if (not r) or r.retain }}> Retain</label>
+  </div>
+  <p class="mut" style="margin:8px 0 0">Để trống ô “giá trị khi sai” nếu không muốn gửi gì khi điều kiện sai. “Giữ ổn định” là thời gian trạng thái mới phải kéo dài liên tục mới gửi, giúp tránh nhiễu cảm biến.</p>
+  <div class="row" style="margin-top:12px">
+    <button class="pri">Lưu quy tắc</button>
+    {% if r %}<button class="del" formaction="{{ url_for('rule_delete', i=r.id) }}" formnovalidate onclick="return confirm('Xóa quy tắc này?')">Xóa</button>{% endif %}
+  </div>
+</form>
+{% endmacro %}
+
+<h1>Quy tắc đầu ra</h1>
+{% if not topics %}<p class="card">Cần thêm ít nhất một topic ở trang Topic trước khi tạo quy tắc.</p>{% endif %}
+<details {{ 'open' if not rules }}><summary class="card" style="cursor:pointer"><b>Thêm quy tắc mới</b></summary>{{ rule_form(none, []) }}</details>
+{% for r, cs in rules %}{{ rule_form(r, cs) }}{% endfor %}
+
+<template id="ct">{{ cond_row(none) }}</template>
+<script>
+function opch(s){s.parentNode.querySelector('.v2').style.display=['between','outside'].includes(s.value)?'':'none';}
+function addc(btn){btn.previousElementSibling.appendChild(document.getElementById('ct').content.cloneNode(true));refresh();}
+function refresh(){document.querySelectorAll('select[name=c_op]').forEach(opch);}
+refresh();
+</script>
+{% endblock %}

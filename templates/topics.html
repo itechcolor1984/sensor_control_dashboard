@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Topic{% endblock %}
+{% block body %}
+<h1>Topic cảm biến</h1>
+<form class="card" method="post" action="{{ url_for('topic_add') }}">
+  <h2>Thêm topic</h2>
+  <div class="row">
+    <input name="topic" placeholder="Topic, vd: home/outdoor/temperature" required style="flex:2 1 260px">
+    <input name="name" placeholder="Tên hiển thị, vd: Nhiệt độ ngoài trời" required style="flex:2 1 200px">
+    <input name="unit" placeholder="Đơn vị" size="6">
+    <input name="json_path" placeholder="Trường JSON (tuỳ chọn)" size="18">
+    <button class="pri">Thêm topic</button>
+  </div>
+  <p class="mut" style="margin:8px 0 0">Nếu ESP32 gửi JSON như {"temp":28.5}, nhập <b>temp</b> vào ô trường JSON. Dữ liệu quá <i>X giây</i> không cập nhật được coi là cũ và rule sẽ bỏ qua.</p>
+</form>
+<div class="card scroll">
+<table>
+  <tr><th>Tên hiển thị</th><th>Topic</th><th>Đơn vị</th><th>Trường JSON</th><th>Cũ sau (giây)</th><th>Giá trị</th><th>Bật</th><th></th></tr>
+  {% for t in topics %}
+  <tr>
+    <td><input form="s{{t.id}}" name="name" value="{{t.name}}" required></td>
+    <td><input form="s{{t.id}}" name="topic" value="{{t.topic}}" required></td>
+    <td><input form="s{{t.id}}" name="unit" value="{{t.unit}}" size="5"></td>
+    <td><input form="s{{t.id}}" name="json_path" value="{{t.json_path}}" size="8"></td>
+    <td><input form="s{{t.id}}" name="stale_s" type="number" min="5" value="{{t.stale_s}}" style="width:90px"></td>
+    <td class="mut">{{ t.last_value if t.last_value is not none else '—' }}</td>
+    <td><input form="s{{t.id}}" name="enabled" type="checkbox" {{ 'checked' if t.enabled }}></td>
+    <td><div class="row"><button class="pri" form="s{{t.id}}">Lưu</button>
+      <button class="del" form="d{{t.id}}" onclick="return confirm('Xóa topic này và các điều kiện đang dùng nó?')">Xóa</button></div></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="mut">Chưa có topic nào. Thêm topic đầu tiên ở khung phía trên.</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% for t in topics %}
+<form id="s{{t.id}}" method="post" action="{{ url_for('topic_save', i=t.id) }}"></form>
+<form id="d{{t.id}}" method="post" action="{{ url_for('topic_delete', i=t.id) }}"></form>
+{% endfor %}
+{% endblock %}
